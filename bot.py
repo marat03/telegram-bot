@@ -15,7 +15,7 @@ async def delete_posted(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not message or not message.text:
         return
 
-    if "posted" not in message.text.lower():
+    if not message.text or message.text.strip().casefold() != "posted":
         return
 
     target = message.reply_to_message
