@@ -3,46 +3,72 @@ import os
 import logging
 
 from telegram import Update
-from telegram.ext import Application, MessageHandler, ContextTypes, filters
+from telegram.ext import (
+    Application,
+    MessageHandler,
+    ContextTypes,
+    filters,
+)
 from telegram.error import TelegramError
+
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 PROXY_URL = os.environ.get("PROXY_URL")
 
-logging.basicConfig(level=logging.INFO)
+
+logging.basicConfig(
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    level=logging.INFO,
+)
+
+logger = logging.getLogger("music-bot")
 
 
-async def delete_posted(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def delete_posted(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
     message = update.effective_message
 
     if not message or not message.text:
         return
 
-    # Только отдельное слово POSTED, без учета регистра
-    if message.text.strip().casefold() != "posted":
+    text = message.text.strip()
+
+    # Диагностика всех входящих сообщений
+    logger.info("Получено сообщение: %r", text)
+
+    # Строгое совпадение: только слово posted, без учета регистра
+    if text.casefold() != "posted":
+        logger.info("Игнорируем сообщение: %r", text)
         return
+
+    logger.info("Найдено точное совпадение POSTED")
 
     target = message.reply_to_message
 
     if not target:
-        print("POSTED: сообщение не является ответом.")
+        logger.info("POSTED не является ответом на сообщение")
         return
 
     try:
         await target.delete()
-        print("POSTED: сообщение успешно удалено.")
-    except TelegramError as e:
-        print(f"Ошибка удаления: {e}")
+        logger.info("Успешно удалено целевое сообщение")
+
+    except TelegramError:
+        logger.exception("Ошибка при удалении сообщения")
 
 
 def main():
     if not BOT_TOKEN:
-        print("Ошибка: BOT_TOKEN не указан!")
+        logger.error("Не указан BOT_TOKEN!")
         return
 
     if not PROXY_URL:
-        print("Ошибка: PROXY_URL не указан!")
+        logger.error("Не указан PROXY_URL!")
         return
+
+    logger.info("Используется прокси: %s", PROXY_URL)
 
     app = (
         Application.builder()
@@ -52,10 +78,13 @@ def main():
     )
 
     app.add_handler(
-        MessageHandler(filters.TEXT & ~filters.COMMAND, delete_posted)
+        MessageHandler(
+            filters.TEXT & ~filters.COMMAND,
+            delete_posted
+        )
     )
 
-    print("Bot started...")
+    logger.info("Bot started...")
     app.run_polling()
 
 
